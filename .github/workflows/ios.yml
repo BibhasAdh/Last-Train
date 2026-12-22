@@ -11,22 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build (${{ matrix.name }})
+  ipa:
+    name: Build unsigned IPA
     runs-on: macos-15
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Simulator, Debug
-            destination: generic/platform=iOS Simulator
-            configuration: Debug
-            products: Debug-iphonesimulator
-          - name: Device, Release, unsigned
-            destination: generic/platform=iOS
-            configuration: Release
-            products: Release-iphoneos
 
     steps:
       - name: Checkout
@@ -49,31 +37,32 @@ jobs:
           xcodebuild build \
             -project LastTrain.xcodeproj \
             -scheme LastTrain \
-            -configuration "${{ matrix.configuration }}" \
-            -destination "${{ matrix.destination }}" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             2>&1 | tee xcodebuild.log
 
-      - name: Package app
+      - name: Package unsigned IPA
         run: |
-          ditto -c -k --keepParent \
-            "build/Build/Products/${{ matrix.products }}/LastTrain.app" \
-            "LastTrain-${{ matrix.products }}.zip"
+          mkdir -p ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/LastTrain.app ipa/Payload/
+          cd ipa
+          zip -qry ../LastTrain-unsigned.ipa Payload
 
-      - name: Upload app
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: LastTrain-${{ matrix.products }}
-          path: LastTrain-${{ matrix.products }}.zip
+          name: LastTrain-unsigned-ipa
+          path: LastTrain-unsigned.ipa
           retention-days: 14
 
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-${{ matrix.products }}
+          name: xcodebuild-log
           path: xcodebuild.log
           retention-days: 7

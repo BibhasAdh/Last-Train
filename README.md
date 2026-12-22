@@ -43,8 +43,10 @@ Change `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` to your own before you sign 
 `.github/workflows/ios.yml` runs on every push to `main`, on every pull request, and when started by hand from the Actions tab. On a `macos-15` runner it:
 
 1. generates `LastTrain.xcodeproj` from `project.yml` with XcodeGen
-2. builds two variants in parallel: **Simulator / Debug** and **Device / Release (unsigned)**
-3. uploads each `.app` as a zipped artifact, and uploads the `xcodebuild` log if the build fails
+2. builds the app for iPhone in the Release configuration, without signing
+3. packages it as **`LastTrain-unsigned.ipa`** and uploads it as the run's only artifact. If the build fails, it uploads the `xcodebuild` log instead.
+
+The IPA is unsigned, so iOS won't install it as-is. A sideloading tool such as AltStore or Sideloadly re-signs it with your Apple ID when it installs.
 
 The workflow needs no signing certificates or secrets.
 
