@@ -1,0 +1,79 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Simulator, Debug
+            destination: generic/platform=iOS Simulator
+            configuration: Debug
+            products: Debug-iphonesimulator
+          - name: Device, Release, unsigned
+            destination: generic/platform=iOS
+            configuration: Release
+            products: Release-iphoneos
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project LastTrain.xcodeproj \
+            -scheme LastTrain \
+            -configuration "${{ matrix.configuration }}" \
+            -destination "${{ matrix.destination }}" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee xcodebuild.log
+
+      - name: Package app
+        run: |
+          ditto -c -k --keepParent \
+            "build/Build/Products/${{ matrix.products }}/LastTrain.app" \
+            "LastTrain-${{ matrix.products }}.zip"
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: LastTrain-${{ matrix.products }}
+          path: LastTrain-${{ matrix.products }}.zip
+          retention-days: 14
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log-${{ matrix.products }}
+          path: xcodebuild.log
+          retention-days: 7
